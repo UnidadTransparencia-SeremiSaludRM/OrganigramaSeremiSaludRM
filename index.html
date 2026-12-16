@@ -79,11 +79,12 @@
 	h3 {
 		font-family: inherit;
 		font-variant: normal;
-		font-weight: 400;
+		font-weight: 700;
+		line-height: 1.25;
 		text-transform: uppercase;
-		letter-spacing: 0.08em;
-		font-size: 0.8em;
-		color: var(--texto-suave);
+		letter-spacing: 0.06em;
+		font-size: 0.9em;
+		color: var(--azul-900);
 		margin-top: 0.3em;
 	}
 	hr {
@@ -139,6 +140,57 @@
 			left: 0;
 			box-shadow: 0 -1px 0 var(--azul-300), 0 -12px 32px -8px rgba(11,37,80,0.18);
 		}
+	}
+	/* Barra de desplazamiento del panel, en equipos con mouse */
+	@media (hover: hover) {
+		#panel::-webkit-scrollbar { width: 12px; }
+		#panel::-webkit-scrollbar-track { background: var(--azul-100); }
+		#panel::-webkit-scrollbar-thumb {
+			background: var(--azul-700);
+			border: 3px solid var(--azul-100);
+			border-radius: 999px;
+		}
+		#panel::-webkit-scrollbar-thumb:hover { background: var(--azul-900); }
+		@supports not selector(::-webkit-scrollbar) {   /* Firefox */
+			#panel { scrollbar-width: thin; scrollbar-color: var(--azul-700) var(--azul-100); }
+		}
+	}
+
+	/* Aviso de que el panel continúa: desvanecido y flecha, solo mientras quede contenido abajo */
+	#continúa {
+		position: fixed;
+		right: var(--ancho-barra, 0px);
+		bottom: 0;
+		width: calc(50% - var(--ancho-barra, 0px));
+		height: 6em;
+		z-index: 1001;
+		display: flex;
+		justify-content: center;
+		align-items: flex-end;
+		padding-bottom: 0.75em;
+		background: linear-gradient(rgba(255,255,255,0), #fff 75%);
+		pointer-events: none;
+	}
+	@media only screen and (orientation: portrait) {
+		#continúa { width: calc(100% - var(--ancho-barra, 0px)); }
+	}
+	#continúa.visible button { pointer-events: auto; }
+	#continúa button {
+		width: 2.75em;
+		height: 2.75em;
+		padding: 0.6em;
+		font: inherit;
+		color: var(--azul-700);
+		background-color: #fff;
+		border: 1px solid var(--azul-300);
+		border-radius: 999px;
+		box-shadow: 0 2px 8px rgba(11,37,80,0.18);
+		cursor: pointer;
+		transition: color 100ms, background-color 100ms;
+	}
+	#continúa svg { display: block; }
+	@media (hover: hover) {
+		#continúa button:hover { color: #fff; background-color: var(--azul-700); }
 	}
 	#cl-barra {
 		position: absolute;
@@ -340,18 +392,18 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.2em 0.4em;
-		margin: 0.8em 0 0.4em;
-		font-size: 0.8em;
+		margin: 0.8em 0 0.5em;
+		font-size: 0.75em;
 	}
 	#ruta button {
 		font: inherit;
-		color: var(--azul-700);
+		color: var(--texto-suave);
 		background: none;
 		border: 0;
 		padding: 0;
 		cursor: pointer;
 	}
-	#ruta button:hover { text-decoration: underline; }
+	#ruta button:hover { color: var(--azul-700); text-decoration: underline; }
 	#ruta button + button::before {
 		content: "›";
 		color: var(--conector);
@@ -426,6 +478,11 @@
 		<h1></h1>
 		<h2></h2>
 		<hr>
+	</div>
+	<div id="continúa" class="oculto">
+		<button type="button" title="Seguir leyendo" aria-label="Seguir leyendo">
+			<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+		</button>
 	</div>
 	<div id="contenedor">
 		<svg id="Organigrama_SVG" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1214 706" width="100%" height="100%">
@@ -1853,6 +1910,7 @@
 		const botónPantallaCompleta = document.getElementById("pantallaCompleta");
 		const botónBusqueda         = document.getElementById("busqueda");
 		const botónInicio           = document.getElementById("inicio");
+		const continúa              = document.getElementById("continúa");
 		const buscadorPanel         = document.getElementById("buscadorPanel");
 		const buscadorInput         = document.getElementById("buscadorInput");
 		const buscadorLista         = document.getElementById("buscadorLista");
@@ -1879,6 +1937,22 @@
 			vistaObjetivo = d3.zoomIdentity;
 			svg.transition().duration(600).call(zoom.transform,d3.zoomIdentity);
 		};
+
+		// Muestra el aviso «continúa» solo si el panel está abierto y queda contenido más abajo
+		const actualizarContinúa = () => {
+			const falta   = panel.scrollHeight - panel.clientHeight - panel.scrollTop;
+			const mostrar = panel.classList.contains("visible") && falta > 12;
+			continúa.style.setProperty("--ancho-barra", `${panel.offsetWidth - panel.clientWidth}px`);
+			continúa.classList.toggle("visible", mostrar);
+			continúa.classList.toggle("oculto", !mostrar);
+		};
+		panel.addEventListener("scroll", actualizarContinúa, { passive: true });
+		new ResizeObserver(actualizarContinúa).observe(panel);
+		new MutationObserver(actualizarContinúa).observe(panel, { childList: true, attributes: true, attributeFilter: ["class"] });
+		continúa.querySelector("button").addEventListener("click", () => panel.scrollBy({
+			top:      panel.clientHeight * 0.8,
+			behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+		}));
 
 		const normalizar = (str) => str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
